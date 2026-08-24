@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ZS-X11D1 Bench Test</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500&display=swap');
+
+  :root{
+    --bg-void:      #171918;
+    --panel:        #2b2d2c;
+    --panel-raised: #34362f;
+    --panel-recess: #212322;
+    --ink:          #e8e6de;
+    --ink-dim:      #8b928c;
+    --pcb-green:    #4a7c59;
+    --scope-green:  #7fd858;
+    --amber:        #e8a33d;
+    --danger:       #d1524d;
+    --metal-hi:     #52564f;
+    --metal-lo:     #1c1e1c;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-sans: 'Inter', system-ui, sans-serif;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background:
+      radial-gradient(ellipse at 50% -10%, #22241f 0%, var(--bg-void) 60%);
+    color:var(--ink);
+    font-family:var(--font-sans);
+    display:flex; align-items:center; justify-content:center;
+    padding:28px 16px;
+  }
+
+  .panel{
+    position:relative;
+    width:100%;
+    max-width:760px;
+    background:
+      repeating-linear-gradient(100deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px),
+      linear-gradient(155deg, var(--panel-raised) 0%, var(--panel) 45%, var(--panel-recess) 100%);
+    border-radius:14px;
+    border:1px solid #111312;
+    box-shadow:
+      0 30px 60px -20px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.06),
+      inset 0 -2px 6px rgba(0,0,0,0.4);
+    padding:22px 22px 16px;
+    overflow:hidden;
+  }
+
+  /* corner screws */
+  .screw{
+    position:absolute; width:12px; height:12px; border-radius:50%;
+    background:
+      radial-gradient(circle at 35% 30%, #6b6f68 0%, #2c2e2b 55%, #101110 100%);
+    box-shadow: inset 0 0 0 1px #0c0d0c, 0 1px 1px rgba(255,255,255,0.08);
+  }
+  .screw::after{
+    content:''; position:absolute; top:50%; left:15%; right:15%; height:1.5px;
+    background:#0a0b0a; transform:translateY(-50%) rotate(28deg);
+  }
+  .screw.tl{ top:12px; left:12px; }
+  .screw.tr{ top:12px; right:12px; }
+  .screw.bl{ bottom:12px; left:12px; }
+  .screw.br{ bottom:12px; right:12px; }
+
+  /* ---------- header ---------- */
+  .panel-header{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    gap:12px; padding:2px 8px 18px; margin-bottom:14px;
+    border-bottom:1px solid rgba(255,255,255,0.07);
+  }
+  .eyebrow{
+    display:block; font-family:var(--font-mono); font-size:10px; letter-spacing:.18em;
+    color:var(--pcb-green); text-transform:uppercase; margin-bottom:6px;
+  }
+  h1{
+    margin:0; font-family:var(--font-mono); font-weight:600; font-size:20px;
+    letter-spacing:.03em; color:var(--ink);
+  }
+  .panel-badge{
+    font-family:var(--font-mono); font-size:10px; letter-spacing:.12em;
+    color:var(--ink-dim); border:1px solid rgba(255,255,255,0.14);
+    border-radius:4px; padding:4px 8px; white-space:nowrap;
+  }
+
+  /* ---------- body layout ---------- */
+  .panel-body{
+    display:grid; grid-template-columns:1fr 1fr; gap:20px;
+    padding:4px 8px;
+  }
+  @media (max-width:560px){
+    .panel-body{ grid-template-columns:1fr; }
+  }
+
+  /* ---------- wheel ---------- */
+  .wheel-stage{
+    position:relative;
+    background:
+      radial-gradient(circle at 50% 42%, var(--panel-recess) 0%, #16171689 70%, transparent 72%),
+      var(--panel-recess);
+    border-radius:10px;
+    border:1px solid rgba(0,0,0,0.5);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.55);
+    display:flex; align-items:center; justify-content:center;
+    padding:18px;
+    min-height:240px;
+  }
+  .wheel-svg{ width:100%; max-width:230px; height:auto; filter:drop-shadow(0 6px 14px rgba(0,0,0,0.5)); }
+
+  /* ---------- control column ---------- */
+  .control-column{ display:flex; flex-direction:column; gap:16px; }
+
+  .readout{
+    background:var(--panel-recess);
+    border-radius:8px;
+    border:1px solid rgba(0,0,0,0.5);
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.6);
+    padding:14px 16px 12px;
+    text-align:center;
+  }
+  .readout-label{
+    display:block; font-family:var(--font-mono); font-size:10px;
+    letter-spacing:.2em; color:var(--ink-dim); margin-bottom:4px;
+  }
+  .readout-value{
+    font-family:var(--font-mono); font-weight:600; font-size:42px;
+    letter-spacing:.04em; color:var(--scope-green);
+    text-shadow: 0 0 10px rgba(127,216,88,0.55), 0 0 2px rgba(127,216,88,0.8);
+    font-variant-numeric: tabular-nums;
+  }
+  .readout-unit{ font-size:14px; color:var(--ink-dim); margin-left:6px; letter-spacing:.1em; }
+
+  .readout-row{ display:flex; gap:10px; }
+  .readout-mini{
+    flex:1;
+    background:var(--panel-recess);
+    border-radius:8px;
+    border:1px solid rgba(0,0,0,0.5);
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.6);
+    padding:10px 10px 8px;
+    text-align:center;
+  }
+  .readout-mini .readout-label{ margin-bottom:2px; font-size:9px; }
+  .readout-mini .readout-value{ font-size:21px; font-variant-numeric: tabular-nums; }
+  .readout-mini .readout-unit{ font-size:11px; margin-left:3px; }
+  .readout-mini.volt .readout-value{
+    color:var(--amber);
+    text-shadow:0 0 8px rgba(232,163,61,0.5), 0 0 2px rgba(232,163,61,0.8);
+  }
+  .readout-mini.amp .readout-value{
+    color:var(--scope-green);
+    text-shadow:0 0 8px rgba(127,216,88,0.5), 0 0 2px rgba(127,216,88,0.8);
+  }
+
+  .knob-module{
+    flex:1;
+    background:var(--panel-raised);
+    border-radius:8px;
+    border:1px solid rgba(0,0,0,0.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    padding:16px 12px 14px;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+
+  .knob-scale{
+    position:relative;
+    width:150px; height:110px;
+  }
+  .tick{
+    position:absolute; left:50%; top:50%; width:2px; height:8px;
+    background:var(--ink-dim); opacity:.55;
+    transform-origin:50% 55px;
+  }
+  .tick.major{ background:var(--amber); opacity:.9; height:10px; }
+  .tick-label{
+    position:absolute; font-family:var(--font-mono); font-size:9px; color:var(--ink-dim);
+    letter-spacing:.05em;
+  }
+
+  .knob-wrap{
+    position:absolute; left:50%; top:58%; transform:translate(-50%,-50%);
+    width:78px; height:78px; touch-action:none; cursor:grab;
+    z-index:2;
+  }
+  .knob-wrap:active{ cursor:grabbing; }
+
+  .knob{
+    width:100%; height:100%; border-radius:50%;
+    background:
+      repeating-conic-gradient(from 0deg, rgba(255,255,255,0.05) 0deg 4deg, rgba(0,0,0,0.12) 4deg 8deg),
+      radial-gradient(circle at 34% 28%, #6a6e66 0%, #3c3e39 45%, #1c1e1c 100%);
+    box-shadow:
+      0 4px 8px rgba(0,0,0,0.5),
+      inset 0 0 0 1px rgba(0,0,0,0.5),
+      inset 0 2px 3px rgba(255,255,255,0.08);
+    position:relative;
+    transform: rotate(-135deg);
+  }
+  .knob-indicator{
+    position:absolute; top:8%; left:50%; width:3px; height:30%;
+    background:var(--danger); border-radius:2px;
+    transform:translateX(-50%);
+    box-shadow:0 0 4px rgba(209,82,77,0.7);
+  }
+  .knob-cap{
+    position:absolute; inset:26%; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, #4c4f49 0%, #24261f 80%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.08);
+  }
+
+  .knob-caption{
+    font-family:var(--font-mono); font-size:9.5px; letter-spacing:.14em;
+    color:var(--ink-dim); text-transform:uppercase; text-align:center;
+  }
+
+  /* ---------- footer ---------- */
+  .panel-footer{
+    margin-top:16px; padding:12px 8px 4px;
+    border-top:1px solid rgba(255,255,255,0.07);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .footer-note{
+    font-size:11.5px; line-height:1.4; color:var(--ink-dim); max-width:520px;
+  }
+  .status-led{
+    width:9px; height:9px; border-radius:50%; flex:0 0 auto;
+    background:#3a1f1e; box-shadow: inset 0 0 2px rgba(0,0,0,0.6);
+    transition:background .2s ease, box-shadow .2s ease;
+  }
+  .status-led.led-on{
+    background:var(--scope-green);
+    box-shadow: 0 0 6px rgba(127,216,88,0.9), 0 0 2px rgba(127,216,88,1);
+  }
+
+  /* ---------- standby overlay ---------- */
+  .standby-overlay{
+    position:absolute; inset:0; border-radius:14px;
+    background:rgba(10,11,10,0.82);
+    backdrop-filter: blur(2px);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    transition:opacity .5s ease;
+    z-index:5;
+  }
+  .standby-overlay.hidden{ opacity:0; pointer-events:none; }
+
+  .power-btn{
+    font-family:var(--font-mono); font-size:13px; letter-spacing:.14em;
+    color:var(--ink); background:linear-gradient(180deg, #3c3e39, #232522);
+    border:1px solid rgba(0,0,0,0.6);
+    border-radius:8px; padding:12px 26px;
+    box-shadow: 0 3px 0 #101210, 0 6px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+    cursor:pointer;
+  }
+  .power-btn:hover{ color:var(--scope-green); }
+  .power-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #101210, inset 0 1px 0 rgba(255,255,255,0.08); }
+
+  .standby-hint{ font-family:var(--font-mono); font-size:10px; color:var(--ink-dim); letter-spacing:.08em; }
+
+  @media (prefers-reduced-motion: reduce){
+    .panel-footer, .standby-overlay{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel" id="panel">
+  <div class="screw tl"></div><div class="screw tr"></div>
+  <div class="screw bl"></div><div class="screw br"></div>
+
+  <div class="panel-header">
+    <div>
+      <span class="eyebrow">Hub Motor Bench Test</span>
+      <h1>ZS-X11D1 · Standalone Throttle</h1>
+    </div>
+    <div class="panel-badge">TRIMPOT&nbsp;MODE</div>
+  </div>
+
+  <div class="panel-body">
+    <div class="wheel-stage">
+      <svg class="wheel-svg" viewBox="0 0 300 300">
+        <g id="rotor">
+          <!-- tire tread -->
+          <circle cx="150" cy="150" r="138" fill="none" stroke="#111312" stroke-width="16"/>
+          <g stroke="#3a3c39" stroke-width="3" stroke-linecap="round">
+            <!-- tread marks generated as a ring of short radial dashes -->
+            <g id="tread"></g>
+          </g>
+          <!-- rim -->
+          <circle cx="150" cy="150" r="108" fill="#2f312e" stroke="#4a4e48" stroke-width="2"/>
+          <circle cx="150" cy="150" r="96" fill="none" stroke="#1c1e1c" stroke-width="2"/>
+          <!-- spokes -->
+          <g id="spokes" fill="#494c46" stroke="#5b5f57" stroke-width="1">
+            <g id="spokeTemplateHolder"></g>
+          </g>
+          <!-- hub -->
+          <circle cx="150" cy="150" r="38" fill="#34362f" stroke="#54574f" stroke-width="2"/>
+          <circle cx="150" cy="150" r="26" fill="#232420"/>
+          <circle cx="150" cy="150" r="7" fill="#4a7c59"/>
+          <rect x="146" y="128" width="8" height="20" fill="#17181600"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="control-column">
+      <div class="readout">
+        <span class="readout-label">Hub RPM</span>
+        <span class="readout-value" id="rpmValue">000</span><span class="readout-unit">rpm</span>
+      </div>
+
+      <div class="readout-row">
+        <div class="readout-mini volt">
+          <span class="readout-label">Pack V</span><br/>
+          <span class="readout-value" id="voltValue">39.6</span><span class="readout-unit">V</span>
+        </div>
+        <div class="readout-mini amp">
+          <span class="readout-label">Draw, no load</span><br/>
+          <span class="readout-value" id="currentValue">0.04</span><span class="readout-unit">A</span>
+        </div>
+      </div>
+
+      <div class="knob-module">
+        <div class="knob-scale" id="knobScale">
+          <!-- ticks injected by JS -->
+          <div class="knob-wrap" id="knobWrap">
+            <div class="knob" id="knob">
+              <div class="knob-indicator"></div>
+              <div class="knob-cap"></div>
+            </div>
+          </div>
+        </div>
+        <span class="knob-caption">Trimpot — drag to adjust</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-footer">
+    <span class="footer-note">Standalone bench test — no Arduino in the loop yet. Drag the trimpot to ramp the hub motor up and down, same as the real ZS-X11D1 onboard pot.</span>
+    <div class="status-led" id="statusLed" title="Motor running"></div>
+  </div>
+
+  <div class="standby-overlay" id="standbyOverlay">
+    <button class="power-btn" id="powerBtn">POWER ON</button>
+    <span class="standby-hint">enables motor audio</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  const CX = 150, CY = 150;
+  const RPM_MAX = 450;
+  const ANGLE_MIN = -135, ANGLE_MAX = 135;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- build tire tread marks ----
+  const tread = document.getElementById('tread');
+  const treadCount = 36;
+  for(let i=0;i<treadCount;i++){
+    const a = (i/treadCount)*360;
+    const rad = a*Math.PI/180;
+    const r1 = 128, r2 = 146;
+    const x1 = CX + r1*Math.sin(rad), y1 = CY - r1*Math.cos(rad);
+    const x2 = CX + r2*Math.sin(rad), y2 = CY - r2*Math.cos(rad);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    tread.appendChild(line);
+  }
+
+  // ---- build spokes ----
+  const spokes = document.getElementById('spokes');
+  const spokeCount = 5;
+  for(let i=0;i<spokeCount;i++){
+    const a = (i/spokeCount)*360;
+    const spoke = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    spoke.setAttribute('x', CX-7);
+    spoke.setAttribute('y', CY-95);
+    spoke.setAttribute('width', 14);
+    spoke.setAttribute('height', 60);
+    spoke.setAttribute('rx', 6);
+    spoke.setAttribute('transform', `rotate(${a} ${CX} ${CY})`);
+    spokes.appendChild(spoke);
+  }
+
+  // ---- build knob scale ticks ----
+  const scale = document.getElementById('knobScale');
+  const tickSteps = 10;
+  for(let i=0;i<=tickSteps;i++){
+    const deg = ANGLE_MIN + (i/tickSteps)*(ANGLE_MAX-ANGLE_MIN);
+    const tick = document.createElement('div');
+    tick.className = 'tick' + (i===0||i===tickSteps||i===tickSteps/2 ? ' major':'');
+    tick.style.transform = `translate(-50%,-100%) rotate(${deg}deg)`;
+    scale.appendChild(tick);
+  }
+  const lblMin = document.createElement('div');
+  lblMin.className='tick-label'; lblMin.textContent='0';
+  lblMin.style.left='2px'; lblMin.style.bottom='4px';
+  const lblMax = document.createElement('div');
+  lblMax.className='tick-label'; lblMax.textContent=RPM_MAX;
+  lblMax.style.right='2px'; lblMax.style.bottom='4px';
+  const lblMid = document.createElement('div');
+  lblMid.className='tick-label'; lblMid.textContent=Math.round(RPM_MAX/2);
+  lblMid.style.left='50%'; lblMid.style.top='2px'; lblMid.style.transform='translateX(-50%)';
+  scale.appendChild(lblMin); scale.appendChild(lblMax); scale.appendChild(lblMid);
+
+  // ---- state ----
+  const rotor = document.getElementById('rotor');
+  const knob = document.getElementById('knob');
+  const knobWrap = document.getElementById('knobWrap');
+  const rpmValue = document.getElementById('rpmValue');
+  const voltValue = document.getElementById('voltValue');
+  const currentValue = document.getElementById('currentValue');
+  const statusLed = document.getElementById('statusLed');
+
+  // no-load electrical model (36V-class pack, unloaded hub motor)
+  const V_OPEN = 39.6;          // pack open-circuit voltage at bench-test charge level
+  const R_INTERNAL = 0.18;      // ohms, pack + wiring + controller estimate
+  const IDLE_CURRENT = 0.04;    // A, controller quiescent draw
+  const FRICTION_COEF = 0.0022; // A per RPM, windage + bearing friction as speed climbs
+  const BREAKAWAY_BUMP = 0.35;  // A, extra current to break static friction off idle
+  const BREAKAWAY_RPM = 25;     // RPM where the breakaway bump peaks
+  const BREAKAWAY_SIGMA = 15;   // width of the breakaway bump
+  const standbyOverlay = document.getElementById('standbyOverlay');
+  const powerBtn = document.getElementById('powerBtn');
+
+  let targetRPM = 0;
+  let currentRPM = 0;
+  let wheelAngle = 0;
+  let dragging = false;
+
+  function angleFromEvent(e, rect){
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    return Math.atan2(dx, -dy) * 180/Math.PI;
+  }
+
+  function updateFromEvent(e){
+    const rect = knobWrap.getBoundingClientRect();
+    let deg = angleFromEvent(e, rect);
+    deg = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, deg));
+    knob.style.transform = `rotate(${deg}deg)`;
+    targetRPM = ((deg - ANGLE_MIN)/(ANGLE_MAX-ANGLE_MIN)) * RPM_MAX;
+  }
+
+  knobWrap.addEventListener('pointerdown', (e)=>{
+    dragging = true;
+    knobWrap.setPointerCapture(e.pointerId);
+    updateFromEvent(e);
+  });
+  knobWrap.addEventListener('pointermove', (e)=>{
+    if(!dragging) return;
+    updateFromEvent(e);
+  });
+  ['pointerup','pointercancel'].forEach(evt=>{
+    knobWrap.addEventListener(evt, ()=>{ dragging = false; });
+  });
+
+  // ---- audio ----
+  let audioCtx=null, oscMain=null, oscSub=null, filterNode=null, gainNode=null;
+
+  function initAudio(){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    filterNode = audioCtx.createBiquadFilter();
+    filterNode.type = 'lowpass';
+    filterNode.frequency.value = 500;
+
+    oscMain = audioCtx.createOscillator();
+    oscMain.type = 'sawtooth';
+    oscMain.frequency.value = 35;
+
+    oscSub = audioCtx.createOscillator();
+    oscSub.type = 'triangle';
+    oscSub.frequency.value = 35;
+    oscSub.detune.value = -1200;
+
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0;
+
+    oscMain.connect(filterNode);
+    oscSub.connect(filterNode);
+    filterNode.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscMain.start();
+    oscSub.start();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function updateAudio(){
+    const now = audioCtx.currentTime;
+    const freq = 35 + currentRPM * 0.85;
+    oscMain.frequency.setTargetAtTime(freq, now, 0.05);
+    oscSub.frequency.setTargetAtTime(freq, now, 0.05);
+    filterNode.frequency.setTargetAtTime(300 + currentRPM*4, now, 0.05);
+    const targetGain = currentRPM > 1.5 ? 0.12 : 0;
+    gainNode.gain.setTargetAtTime(targetGain, now, 0.15);
+  }
+
+  powerBtn.addEventListener('click', ()=>{
+    initAudio();
+    standbyOverlay.classList.add('hidden');
+    setTimeout(()=>standbyOverlay.remove(), 550);
+  });
+
+  // ---- main loop ----
+  let lastTime = null;
+  function loop(ts){
+    if(lastTime === null) lastTime = ts;
+    const dt = Math.min(ts - lastTime, 50);
+    lastTime = ts;
+
+    currentRPM += (targetRPM - currentRPM) * 0.06;
+    if(Math.abs(currentRPM - targetRPM) < 0.05) currentRPM = targetRPM;
+
+    if(!reduceMotion){
+      wheelAngle = (wheelAngle + (currentRPM/60)*360*(dt/1000)) % 360;
+      rotor.setAttribute('transform', `rotate(${wheelAngle} ${CX} ${CY})`);
+    }
+
+    rpmValue.textContent = String(Math.round(currentRPM)).padStart(3,'0');
+    statusLed.classList.toggle('led-on', currentRPM > 1);
+
+    const breakaway = BREAKAWAY_BUMP * Math.exp(
+      -Math.pow(currentRPM - BREAKAWAY_RPM, 2) / (2 * BREAKAWAY_SIGMA * BREAKAWAY_SIGMA)
+    );
+    const estCurrent = IDLE_CURRENT + FRICTION_COEF * currentRPM + breakaway;
+    const estVoltage = V_OPEN - estCurrent * R_INTERNAL;
+
+    currentValue.textContent = estCurrent.toFixed(2);
+    voltValue.textContent = estVoltage.toFixed(1);
+
+    if(audioCtx) updateAudio();
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+
+</body>
+</html>
